@@ -747,6 +747,7 @@ class SamplingSession:
         self.decode_time: float = 0.0
         self.enable_profiling: bool = False
         self.gen_count: int = 0
+        self.warnings: list[str] = []
         # Token-budget bookkeeping, set in _sample_step/_sample_step_batch —
         # exposed via http/server.py's "tokens" response block so callers can
         # see how close a request came to the model's context window.
@@ -1485,6 +1486,12 @@ class SamplingSession:
             "skipping for this step",
             key, sorted(step_tracks),
         )
+        if key == "pitch_mask":
+            # Report caller track IDs, not the session's compact IDs.
+            tracks = sorted(self._kept[t] for t in step_tracks)
+            warning = f"pitch_mask was skipped for jointly generated tracks {tracks}: controls differ."
+            if warning not in self.warnings:
+                self.warnings.append(warning)
         return None
 
     def _build_pitch_mask(self, step):
