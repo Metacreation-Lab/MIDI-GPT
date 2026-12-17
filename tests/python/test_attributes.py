@@ -216,6 +216,22 @@ def test_key_signature_c_major_diatonic_yields_c_or_relative_minor():
     assert ks in (0, 21), f"expected C-major or A-minor, got {ks}"
 
 
+def test_key_signature_ignores_drum_tracks():
+    # I-IV-V-I in C major, plus a drum track with 16th-note hats (42 = F#), kick and snare.
+    chords = [[60, 64, 67, 64], [65, 69, 72, 69], [67, 71, 74, 71], [60, 64, 67, 72]]
+    melodic = Track(bars=[make_bar([make_note(pitch=p, onset=i * 12, dur=12) for i, p in enumerate(c)])
+                          for c in chords], track_type="melodic")
+    drum_notes = [make_note(pitch=42, onset=i * 6, dur=3) for i in range(8)]
+    drum_notes += [make_note(pitch=36 if i % 2 == 0 else 38, onset=i * 12, dur=3) for i in range(4)]
+    drums = Track(bars=[make_bar(list(drum_notes)) for _ in range(4)], track_type="drum")
+    alone = Score(tracks=[melodic], resolution=12)
+    with_drums = Score(tracks=[melodic, drums], resolution=12)
+    assert KeySignature().compute(alone, 0) == 0  # C major
+    assert KeySignature().compute(with_drums, 0) == 0
+    # Pre-fix behaviour, kept for checkpoints trained with it.
+    assert KeySignature(legacy_include_drums=True).compute(with_drums, 0) != 0
+
+
 def test_key_signature_no_notes_returns_sentinel():
     score = Score(
         tracks=[Track(bars=[make_bar()], track_type="melodic")], resolution=12, tempo=500000
