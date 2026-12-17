@@ -5,6 +5,10 @@ from midigpt.augmentation.base import BaseTransform
 
 
 class Transpose(BaseTransform):
+    """Shift every non-drum note by `semitones` (or by one value drawn from a
+    range), clamped to 0..127. Mutates and returns the given Score; see
+    BaseTransform."""
+
     def __init__(self, semitones: int | range):
         self.semitones = semitones
 

@@ -5,6 +5,11 @@ from midigpt._types import Score
 
 
 class BaseTransform(ABC):
+    """A training augmentation. Transforms change the Score they are given in
+    place and return that same object, so `out = Transpose(5)(score)` also
+    transposes `score`. Use AugmentationPipeline (which deep-copies its input
+    first) or pass `copy.deepcopy(score)` to keep the original."""
+
     @abstractmethod
     def __call__(self, score: Score) -> Score: ...
 
