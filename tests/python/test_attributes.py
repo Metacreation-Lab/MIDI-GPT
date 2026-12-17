@@ -14,10 +14,9 @@ Notes for future maintainers:
   package which is not vendored — we exercise the metadata and quantize() path
   only, and assert that `compute(score, idx, bar_idx=None)` returns 0.0 (the
   documented no-bar-idx behavior).
-* `simple_score` in conftest uses bar-relative `onset_ticks`. `SilenceProportion`
-  in source treats them as absolute. For predictable assertions on silence we
-  use `empty_bars_score` (fully silent) and a single-bar custom score (fully
-  covered).
+* `onset_ticks` are bar-relative (see `simple_score` in conftest).
+  `SilenceProportion(legacy_absolute_onsets=True)` keeps the pre-fix behaviour
+  that treated them as absolute.
 """
 
 from __future__ import annotations
@@ -202,6 +201,21 @@ def test_silence_proportion_fully_covered_bar():
     raw = SilenceProportion().compute(score, 0)
     assert raw == pytest.approx(0.0)
     assert SilenceProportion().quantize(raw) == 0
+
+
+def test_silence_proportion_fully_covered_multi_bar():
+    # Every bar of an 8-bar track is covered by a whole note (bar-relative onset 0).
+    score = Score(
+        tracks=[Track(bars=[make_bar([make_note(pitch=60, onset=0, dur=48)]) for _ in range(8)])],
+        resolution=12,
+        tempo=500000,
+    )
+    assert SilenceProportion().compute(score, 0) == pytest.approx(0.0)
+    bar_level = SilenceProportion(level="bar")
+    assert [bar_level.compute(score, 0, b) for b in range(8)] == [0.0] * 8
+    # Pre-fix behaviour, kept for checkpoints trained with it.
+    legacy = SilenceProportion(legacy_absolute_onsets=True)
+    assert legacy.compute(score, 0) == pytest.approx(7 / 8)
 
 
 def test_key_signature_c_major_diatonic_yields_c_or_relative_minor():
