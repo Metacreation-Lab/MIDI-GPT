@@ -1,4 +1,5 @@
 import copy
+import math
 
 import midigpt._core as _core
 from midigpt._converters import from_cpp, to_cpp
@@ -11,10 +12,12 @@ def resample_delta(score: Score, source_res: int, target_res: int, use_delta: bo
 
     ``use_delta`` gates whether ``note.delta`` (a microtiming residual, in
     units of 1/source_res of one source_res grid cell) is folded into the
-    rescale. When False, delta is ignored entirely and onset is truncated the
-    same way regardless of whatever delta an upstream reader populated -- this
-    is required so configs with emit_delta_tokens=false get byte-identical
-    output to before microtiming residuals existed.
+    rescale. When False, delta is ignored entirely and the onset is rounded
+    to the nearest target_res tick, whatever delta an upstream reader
+    populated; it is never rounded up into the next bar. Durations are
+    rounded in both modes. Rounding, not truncation, matters when the
+    rescale is not exact: a triplet 8th from a 220-tpq file reaches here at
+    39/480 (0.975 of a 12-tpq cell) and must land on 1, not 0.
 
     When True, the true continuous position (onset_ticks + delta/source_res)
     is rescaled to target_res and truncated; the new leftover fraction becomes
@@ -29,6 +32,7 @@ def resample_delta(score: Score, source_res: int, target_res: int, use_delta: bo
     score.resolution = target_res
     for track in score.tracks:
         for bar in track.bars:
+            bar_len = round(bar.beat_length * target_res)
             for note in bar.notes:
                 if use_delta:
                     true_pos = (note.onset_ticks + note.delta / source_res) * scale
@@ -38,10 +42,13 @@ def resample_delta(score: Score, source_res: int, target_res: int, use_delta: bo
                     note.onset_ticks = new_onset
                     note.delta = int(round(residual * target_res))
                 else:
-                    new_onset = max(0, int(target_res * note.onset_ticks / source_res))
+                    raw = target_res * note.onset_ticks / source_res
+                    new_onset = max(0, math.floor(raw + 0.5))
+                    if new_onset >= bar_len > raw:
+                        new_onset = bar_len - 1
                     note.onset_ticks = new_onset
                     note.delta = 0
-                note.duration_ticks = max(1, int(target_res * note.duration_ticks / source_res))
+                note.duration_ticks = max(1, math.floor(target_res * note.duration_ticks / source_res + 0.5))
     return score
 
 
