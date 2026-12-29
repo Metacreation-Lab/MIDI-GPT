@@ -85,7 +85,7 @@ The model is downloaded once and cached by `huggingface_hub` in `~/.cache/huggin
 
 `model_dim` in `InferenceConfig` is the context window in bars, not a vocabulary dimension — pass a value from the model's `num_bars_map`. `expressive_medium` additionally encodes sub-grid timing via delta tokens and supports switchable velocity/microtiming controls. `yellow` has no `MaskBar` token, so use `mask_mode="attention"` (or `"attention_approx"`, `"attention_skip"`, `"remove"`) with it. See [docs/models.md](docs/models.md) for the full breakdown.
 
-The weights are licensed separately from the code, under the [Metacreation Non-Commercial Research License](https://huggingface.co/Metacreation/MIDI-GPT/blob/main/LICENSE-WEIGHTS.md): non-commercial research (including research-creation) and education. They were trained on [GigaMIDI](https://huggingface.co/datasets/Metacreation/GigaMIDI); see the [model card](https://huggingface.co/Metacreation/MIDI-GPT) for details.
+The weights are licensed separately from the code. They are available for non-commercial research and education, under the terms shown on their [Hugging Face page](https://huggingface.co/Metacreation/MIDI-GPT). They were trained on [GigaMIDI](https://huggingface.co/datasets/Metacreation/GigaMIDI); see the [model card](https://huggingface.co/Metacreation/MIDI-GPT) for details.
 
 ---
 
@@ -413,4 +413,4 @@ Set `MIDIGPT_LOG_LEVEL=DEBUG` (or a numeric level) before importing. Accepts bot
 
 The code is released under the MIT License — Copyright (c) 2026 Metacreation Lab. See [LICENSE](LICENSE).
 
-The pretrained weights are not covered by the MIT License: they are under the [Metacreation Non-Commercial Research License](https://huggingface.co/Metacreation/MIDI-GPT/blob/main/LICENSE-WEIGHTS.md), for non-commercial research and education. For other uses, contact pasquier@sfu.ca.
+The pretrained weights are not covered by the MIT License. They are available for non-commercial research and education, under the terms shown on their [Hugging Face page](https://huggingface.co/Metacreation/MIDI-GPT). For other uses, contact pasquier@sfu.ca.
