@@ -208,6 +208,14 @@ In an encoder config JSON, add the attribute to `attribute_controls_json`:
 
 Or, if the model's `token_domains` already includes `"MyNewAttribute"`, `from_config()` auto-instantiates it with default params via `TOKEN_TYPE_TO_ATTRIBUTE` — no explicit `attribute_controls_json` needed.
 
+**For a new training**, switch off the values kept for checkpoints trained up to 0.4.2. A config that does not mention these params gets the old values:
+
+```json
+{ "name": "key_signature",      "params": { "legacy_include_drums": false } },
+{ "name": "silence_proportion", "params": { "legacy_absolute_onsets": false } },
+{ "name": "pitch_class_set",    "params": { "legacy_key": false } }
+```
+
 ### 8. Use it at inference
 
 ```python

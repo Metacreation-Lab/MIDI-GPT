@@ -11,6 +11,7 @@ Covers:
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Iterable
 
 import pytest
@@ -105,6 +106,26 @@ def test_encode_compute_attributes_true_populates_track_attributes(
     )
 
 
+def test_encode_emits_bar_level_pitch_class_set(simple_score: Score) -> None:
+    """prism's encoder config has a PitchClassSet domain; the analyzer's value
+    must reach the token stream once per bar, and decode back to the same key."""
+    from conftest import MODELS_DIR
+
+    spec = json.loads((MODELS_DIR / "prism_encoder.json").read_text())
+    for entry in spec["attribute_controls"]:
+        if entry["name"] == "pitch_class_set":
+            entry["params"] = {"legacy_key": False}  # as in a config for a new training
+    cfg = _core.EncoderConfig.from_json(json.dumps(spec))
+    tok = Tokenizer(cfg)
+    vocab = tok._vocab
+    ids = tok.encode(simple_score)
+    pcs = [vocab.decode(i) for i in ids if vocab.get_type(i) == _core.TokenType.PitchClassSet]
+    n_bars = len(simple_score.tracks[0].bars)
+    assert len(pcs) == n_bars
+    decoded = tok.decode(ids, resample=False)
+    assert all(f"bar_PitchClassSet_{b}" in decoded.tracks[0].attributes for b in range(n_bars))
+
+
 # --------------------------------------------------------------------------- #
 #  encode → decode roundtrip
 # --------------------------------------------------------------------------- #
@@ -181,8 +202,8 @@ def test_resample_delta_12_to_480_scales_onset_and_duration_by_40() -> None:
     assert all(n.delta == 0 for n in notes)
 
 
-def test_resample_delta_480_to_12_scales_down_and_floors() -> None:
-    """480 -> 12 should divide by 40 (truncating). 481 -> 12."""
+def test_resample_delta_480_to_12_scales_down_and_rounds() -> None:
+    """480 -> 12 should divide by 40 (rounding). 481 -> 12."""
     score = _make_zero_delta_score(res=480)
     # Tweak a note to a non-multiple of 40 to exercise truncation.
     n = score.tracks[0].bars[0].notes[0]
@@ -195,6 +216,19 @@ def test_resample_delta_480_to_12_scales_down_and_floors() -> None:
     resampled = out.tracks[0].bars[0].notes[0]
     assert resampled.onset_ticks == 12
     assert resampled.duration_ticks == 12
+
+
+def test_resample_delta_rounds_to_nearest_cell() -> None:
+    """Triplet 8ths from a 220-tpq file arrive at 480 tpq one tick early
+    (39, 159, ...); each must land on its 12-tpq cell, not the one before."""
+    score = _make_zero_delta_score(res=480)
+    n0, n1 = score.tracks[0].bars[0].notes
+    n0.onset_ticks, n0.duration_ticks = 39, 119  # 0.975 cell, 2.975 cells
+    n1.onset_ticks = 1905  # 47.6 cells: must stay in this 48-cell bar
+    out = resample_delta(score, source_res=480, target_res=12, use_delta=False)
+    n0, n1 = out.tracks[0].bars[0].notes
+    assert (n0.onset_ticks, n0.duration_ticks) == (1, 3)
+    assert n1.onset_ticks == 47
 
 
 def test_resample_delta_ignores_delta_when_use_delta_false() -> None:

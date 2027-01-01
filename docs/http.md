@@ -253,6 +253,13 @@ Generate or infill music. Pass the full score and generation parameters; receive
 
 `dropped_context` lists the context tracks left out so every step fits the model (see `config.context`); empty when nothing was dropped.
 
+`warnings` is an optional array of strings in the single-score response, the
+candidate response, or the corresponding terminal streaming response. It lists
+pitch masks skipped during generation because tracks sharing a step have
+different masks (including a mask on one track and no mask on another). The
+track IDs are from the original request, and a repeated conflict for the same
+tracks appears once. The field is omitted when no mask was skipped.
+
 `attempts` is how many tries the request took (1 unless a step was retried after failing `novelty_check`/`silence_check`).
 
 `status` is `"completed"` or `"cancelled"` (see [`POST /generate/{request_id}/cancel`](#post-generaterequest_idcancel) below) — a cancelled response still carries whatever partial `score` was generated before the cancel was observed. `context_tokens` is the last step's prompt and `generated_tokens` the whole request's output; `peak_context_tokens` is the fullest the model's window got in any step (prompt plus that step's tokens). `truncated: true` means generation stopped because it hit the context budget, not because it reached a natural end — it may be cut off mid-bar/mid-track.

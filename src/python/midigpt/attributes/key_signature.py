@@ -2,6 +2,14 @@ from midigpt._types import Score
 from midigpt.attributes.base import BaseAttribute
 
 
+def _is_drum(track) -> bool:
+    if hasattr(track, "track_type"):
+        return track.track_type == "drum"
+    from midigpt._core import TrackType
+
+    return track.type == TrackType.Drum
+
+
 class KeySignature(BaseAttribute):
     name = "key_signature"
     token_type = "KeySignature"
@@ -9,10 +17,19 @@ class KeySignature(BaseAttribute):
     track_type = "melodic"
     size = 25
 
+    def __init__(self, legacy_include_drums: bool = False):
+        # Drum-track note numbers are GM drum-map slots (36 = kick, 42 = hi-hat),
+        # not pitches, so they are left out of the key estimate. Up to 0.4.2
+        # they were counted; checkpoints trained with that value (prism,
+        # expressive) can keep it through attribute_controls_json params.
+        self.legacy_include_drums = legacy_include_drums
+
     def compute(self, score: Score, track_idx: int, bar_idx: int | None = None) -> float | int:
         pitch_class_counts = [0.0] * 12
         note_weight = 0
         for track in score.tracks:
+            if not self.legacy_include_drums and _is_drum(track):
+                continue
             for bar in track.bars:
                 for note in bar.notes:
                     if note.velocity > 0:

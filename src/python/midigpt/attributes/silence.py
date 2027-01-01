@@ -5,9 +5,15 @@ from midigpt.attributes.base import BaseAttribute
 class SilenceProportion(BaseAttribute):
     size = 10
 
-    def __init__(self, level: str = "track", track_type: str = "both"):
+    def __init__(self, level: str = "track", track_type: str = "both", legacy_absolute_onsets: bool = False):
         self.level = level
         self.track_type = track_type
+        # Note.onset_ticks is relative to its bar. Up to 0.4.2 this attribute
+        # subtracted the bar's absolute start tick from it, so every bar after
+        # the first counted as silent. Checkpoints trained with that value
+        # (prism, expressive) can keep it by setting this flag through
+        # attribute_controls_json params.
+        self.legacy_absolute_onsets = legacy_absolute_onsets
         self.name = "bar_silence_proportion" if level == "bar" else "silence_proportion"
         self.token_type = "SilenceProportionBar" if level == "bar" else "TrackLevelSilenceProportionMax"
 
@@ -18,7 +24,9 @@ class SilenceProportion(BaseAttribute):
             return 1.0
         active_ticks = [False] * bar_len
         for note in bar.notes:
-            rel_start = note.onset_ticks - bar_start_tick
+            rel_start = note.onset_ticks
+            if self.legacy_absolute_onsets:
+                rel_start -= bar_start_tick
             start = max(0, min(bar_len, rel_start))
             end = max(0, min(bar_len, rel_start + note.duration_ticks))
             for i in range(start, end):

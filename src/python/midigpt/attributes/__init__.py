@@ -32,6 +32,15 @@ ATTRIBUTE_REGISTRY = {
     "nomml": Nomml,
 }
 
+# What a config that does not mention these params gets. Checkpoints trained up
+# to 0.4.2 (prism, expressive) carry configs without them and learned the old
+# values, so they keep them; a config for a new training sets each to false.
+LEGACY_PARAMS = {
+    "key_signature": {"legacy_include_drums": True},
+    "silence_proportion": {"legacy_absolute_onsets": True},
+    "pitch_class_set": {"legacy_key": True},
+}
+
 # TokenType (name) → (registry_key, params) used by AttributeAnalyzer
 # auto-inference for bundles missing `attribute_controls_json`. The
 # token-type names match the C++ TokenType enum; params are constructor
