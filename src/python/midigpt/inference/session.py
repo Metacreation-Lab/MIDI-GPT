@@ -27,6 +27,34 @@ from midigpt.inference.config import (
 log = logging.getLogger(__name__)
 
 
+def _window_local_bar_attributes(score: Score, start_bar: int) -> Score:
+    """Copy of `score` whose per-bar attribute keys ("bar_<TokenType>_<bar>")
+    are numbered from the step window's first bar.
+
+    The analyzer and `bar_attributes` write keys by absolute bar index, but
+    SessionState drops the bars before `step.start_bar` without renumbering
+    these keys, and the encoder looks them up by window-local index. Without
+    this, window bar i got the attributes of absolute bar i. Keys for bars
+    before the window are dropped. Notes are shared with `score`, not copied.
+    """
+    if start_bar <= 0:
+        return score
+    tracks = []
+    for track in score.tracks:
+        attrs = {}
+        for key, val in track.attributes.items():
+            if key.startswith("bar_"):
+                head, _, idx = key.rpartition("_")
+                if idx.isdigit():
+                    local = int(idx) - start_bar
+                    if local >= 0:
+                        attrs[f"{head}_{local}"] = val
+                    continue
+            attrs[key] = val
+        tracks.append(replace_cfg(track, attributes=attrs))
+    return replace_cfg(score, tracks=tracks)
+
+
 class TokenLogger:
     """Collects per-token generation stats and bar summaries.
 
@@ -1777,7 +1805,7 @@ class SamplingSession:
 
         score = self._engine._tokenizer.normalize_input(score)
         state = _core.SessionState(
-            to_cpp(score), step,
+            to_cpp(_window_local_bar_attributes(score, step.start_bar)), step,
             self._engine._tokenizer._vocab,
             self._build_constraints(step),
             self._engine._tokenizer._encoder,
@@ -2359,7 +2387,7 @@ class SamplingSession:
         # SessionState issue above.
         states = [
             _core.SessionState(
-                to_cpp(copy.deepcopy(score)), step,
+                to_cpp(_window_local_bar_attributes(copy.deepcopy(score), step.start_bar)), step,
                 self._engine._tokenizer._vocab,
                 self._build_constraints(step),
                 self._engine._tokenizer._encoder,
