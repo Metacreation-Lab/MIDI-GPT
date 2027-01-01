@@ -5,11 +5,19 @@ from midigpt.attributes.base import BaseAttribute
 class PitchClassSet(BaseAttribute):
     size = 13
 
-    def __init__(self, level: str = "bar", track_type: str = "melodic"):
+    def __init__(self, level: str = "bar", track_type: str = "melodic", legacy_key: bool = False):
         self.level = level
         self.track_type = track_type
         self.name = "pitch_class_set" if level == "bar" else "pitch_class_set_track"
-        self.token_type = "BarLevelPitchClassSet" if level == "bar" else "PitchClassSetTrack"
+        # The bar-level key must be "bar_PitchClassSet_<bar>": that is the key
+        # encoder.cpp reads and decoder.cpp writes. "BarLevelPitchClassSet" is
+        # the same TokenType (51), but under that key the encoder never emitted
+        # the token, so checkpoints trained up to 0.4.2 (prism, expressive)
+        # never saw it. legacy_key=True keeps that behaviour for them.
+        if level == "bar":
+            self.token_type = "BarLevelPitchClassSet" if legacy_key else "PitchClassSet"
+        else:
+            self.token_type = "PitchClassSetTrack"
 
     def compute(self, score: Score, track_idx: int, bar_idx: int | None = None) -> float | int:
         track = score.tracks[track_idx]

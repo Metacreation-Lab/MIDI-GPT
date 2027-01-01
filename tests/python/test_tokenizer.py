@@ -105,6 +105,22 @@ def test_encode_compute_attributes_true_populates_track_attributes(
     )
 
 
+def test_encode_emits_bar_level_pitch_class_set(simple_score: Score) -> None:
+    """prism's encoder config has a PitchClassSet domain; the analyzer's value
+    must reach the token stream once per bar, and decode back to the same key."""
+    from conftest import MODELS_DIR
+
+    cfg = _core.EncoderConfig.from_json((MODELS_DIR / "prism_encoder.json").read_text())
+    tok = Tokenizer(cfg)
+    vocab = tok._vocab
+    ids = tok.encode(simple_score)
+    pcs = [vocab.decode(i) for i in ids if vocab.get_type(i) == _core.TokenType.PitchClassSet]
+    n_bars = len(simple_score.tracks[0].bars)
+    assert len(pcs) == n_bars
+    decoded = tok.decode(ids, resample=False)
+    assert all(f"bar_PitchClassSet_{b}" in decoded.tracks[0].attributes for b in range(n_bars))
+
+
 # --------------------------------------------------------------------------- #
 #  encode → decode roundtrip
 # --------------------------------------------------------------------------- #
