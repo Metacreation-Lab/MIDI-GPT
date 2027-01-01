@@ -21,11 +21,13 @@ Notes for future maintainers:
 
 from __future__ import annotations
 
+import json
 import math
 
 import pytest
-from conftest import drum_track, make_bar, make_note, melodic_track
+from conftest import MODELS_DIR, drum_track, make_bar, make_note, melodic_track
 
+import midigpt._core as _core
 from midigpt._types import Bar, Note, Score, Track
 from midigpt.attributes import (
     ATTRIBUTE_REGISTRY,
@@ -426,6 +428,33 @@ def test_attribute_compute_is_deterministic(cls, simple_score):
 # --------------------------------------------------------------------------- #
 # 7. AttributeAnalyzer — from_config / compute_track_tokens / compute_bar_tokens
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("name", ["prism", "expressive"])
+def test_from_config_keeps_the_values_released_checkpoints_learned(name):
+    """Their configs predate the legacy flags; a config that sets one gets what it asks for."""
+    spec = json.loads((MODELS_DIR / f"{name}_encoder.json").read_text())
+    flags = {
+        "key_signature": "legacy_include_drums",
+        "silence_proportion": "legacy_absolute_onsets",
+        "pitch_class_set": "legacy_key",
+    }
+
+    def read(spec):
+        cfg = _core.EncoderConfig.from_json(json.dumps(spec))
+        attrs = AttributeAnalyzer.from_config(cfg)._attrs
+        return {
+            "key_signature": attrs["key_signature"].legacy_include_drums,
+            "silence_proportion": attrs["silence_proportion"].legacy_absolute_onsets,
+            "pitch_class_set": attrs["pitch_class_set"].token_type == "BarLevelPitchClassSet",
+        }
+
+    assert all(read(spec).values())
+    assert all(read({**spec, "attribute_controls": []}).values())  # inferred from the vocabulary
+    for entry in spec["attribute_controls"]:
+        if entry["name"] in flags:
+            entry["params"] = {flags[entry["name"]]: False}
+    assert not any(read(spec).values())
+
+
 def test_analyzer_from_config_returns_nonempty(ghost_analyzer):
     sizes = ghost_analyzer.attribute_sizes()
     assert isinstance(sizes, dict)

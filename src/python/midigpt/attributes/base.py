@@ -232,10 +232,13 @@ class AttributeAnalyzer:
         If the registry key matches one already auto-inferred, the explicit
         entry replaces it (override with custom params); otherwise the entry
         is appended (addition).
+
+        Params named in `LEGACY_PARAMS` default to the value released
+        checkpoints were trained with, unless the entry sets them.
         """
         import json
 
-        from midigpt.attributes import ATTRIBUTE_REGISTRY, TOKEN_TYPE_TO_ATTRIBUTE
+        from midigpt.attributes import ATTRIBUTE_REGISTRY, LEGACY_PARAMS, TOKEN_TYPE_TO_ATTRIBUTE
 
         try:
             cfg_dict = json.loads(config.to_json())
@@ -258,7 +261,7 @@ class AttributeAnalyzer:
             if reg_key not in ATTRIBUTE_REGISTRY:
                 continue
             by_token_type[tt] = len(attrs)
-            attrs.append(ATTRIBUTE_REGISTRY[reg_key](**params))
+            attrs.append(ATTRIBUTE_REGISTRY[reg_key](**{**LEGACY_PARAMS.get(reg_key, {}), **params}))
 
         raw = getattr(config, "attribute_controls_json", "") or ""
         if raw:
@@ -268,7 +271,7 @@ class AttributeAnalyzer:
                 raise ValueError(f"attribute_controls_json is not valid JSON: {e}") from e
             for entry in entries or []:
                 name = entry["name"]
-                params = entry.get("params", {})
+                params = {**LEGACY_PARAMS.get(name, {}), **entry.get("params", {})}
                 if name not in ATTRIBUTE_REGISTRY:
                     raise KeyError(
                         f"Unknown attribute control '{name}'. "

@@ -11,6 +11,7 @@ Covers:
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Iterable
 
 import pytest
@@ -110,7 +111,11 @@ def test_encode_emits_bar_level_pitch_class_set(simple_score: Score) -> None:
     must reach the token stream once per bar, and decode back to the same key."""
     from conftest import MODELS_DIR
 
-    cfg = _core.EncoderConfig.from_json((MODELS_DIR / "prism_encoder.json").read_text())
+    spec = json.loads((MODELS_DIR / "prism_encoder.json").read_text())
+    for entry in spec["attribute_controls"]:
+        if entry["name"] == "pitch_class_set":
+            entry["params"] = {"legacy_key": False}  # as in a config for a new training
+    cfg = _core.EncoderConfig.from_json(json.dumps(spec))
     tok = Tokenizer(cfg)
     vocab = tok._vocab
     ids = tok.encode(simple_score)
