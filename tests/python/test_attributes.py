@@ -14,19 +14,20 @@ Notes for future maintainers:
   package which is not vendored — we exercise the metadata and quantize() path
   only, and assert that `compute(score, idx, bar_idx=None)` returns 0.0 (the
   documented no-bar-idx behavior).
-* `simple_score` in conftest uses bar-relative `onset_ticks`. `SilenceProportion`
-  in source treats them as absolute. For predictable assertions on silence we
-  use `empty_bars_score` (fully silent) and a single-bar custom score (fully
-  covered).
+* `onset_ticks` are bar-relative (see `simple_score` in conftest).
+  `SilenceProportion(legacy_absolute_onsets=True)` keeps the pre-fix behaviour
+  that treated them as absolute.
 """
 
 from __future__ import annotations
 
+import json
 import math
 
 import pytest
-from conftest import drum_track, make_bar, make_note, melodic_track
+from conftest import MODELS_DIR, drum_track, make_bar, make_note, melodic_track
 
+import midigpt._core as _core
 from midigpt._types import Bar, Note, Score, Track
 from midigpt.attributes import (
     ATTRIBUTE_REGISTRY,
@@ -204,6 +205,21 @@ def test_silence_proportion_fully_covered_bar():
     assert SilenceProportion().quantize(raw) == 0
 
 
+def test_silence_proportion_fully_covered_multi_bar():
+    # Every bar of an 8-bar track is covered by a whole note (bar-relative onset 0).
+    score = Score(
+        tracks=[Track(bars=[make_bar([make_note(pitch=60, onset=0, dur=48)]) for _ in range(8)])],
+        resolution=12,
+        tempo=500000,
+    )
+    assert SilenceProportion().compute(score, 0) == pytest.approx(0.0)
+    bar_level = SilenceProportion(level="bar")
+    assert [bar_level.compute(score, 0, b) for b in range(8)] == [0.0] * 8
+    # Pre-fix behaviour, kept for checkpoints trained with it.
+    legacy = SilenceProportion(legacy_absolute_onsets=True)
+    assert legacy.compute(score, 0) == pytest.approx(7 / 8)
+
+
 def test_key_signature_c_major_diatonic_yields_c_or_relative_minor():
     # Pure C-major scale notes are diatonically ambiguous with A-minor under
     # the Krumhansl profile. We only require the detected key to be one of
@@ -214,6 +230,22 @@ def test_key_signature_c_major_diatonic_yields_c_or_relative_minor():
     score = _single_track_score(notes)
     ks = KeySignature().compute(score, 0)
     assert ks in (0, 21), f"expected C-major or A-minor, got {ks}"
+
+
+def test_key_signature_ignores_drum_tracks():
+    # I-IV-V-I in C major, plus a drum track with 16th-note hats (42 = F#), kick and snare.
+    chords = [[60, 64, 67, 64], [65, 69, 72, 69], [67, 71, 74, 71], [60, 64, 67, 72]]
+    melodic = Track(bars=[make_bar([make_note(pitch=p, onset=i * 12, dur=12) for i, p in enumerate(c)])
+                          for c in chords], track_type="melodic")
+    drum_notes = [make_note(pitch=42, onset=i * 6, dur=3) for i in range(8)]
+    drum_notes += [make_note(pitch=36 if i % 2 == 0 else 38, onset=i * 12, dur=3) for i in range(4)]
+    drums = Track(bars=[make_bar(list(drum_notes)) for _ in range(4)], track_type="drum")
+    alone = Score(tracks=[melodic], resolution=12)
+    with_drums = Score(tracks=[melodic, drums], resolution=12)
+    assert KeySignature().compute(alone, 0) == 0  # C major
+    assert KeySignature().compute(with_drums, 0) == 0
+    # Pre-fix behaviour, kept for checkpoints trained with it.
+    assert KeySignature(legacy_include_drums=True).compute(with_drums, 0) != 0
 
 
 def test_key_signature_no_notes_returns_sentinel():
@@ -396,6 +428,33 @@ def test_attribute_compute_is_deterministic(cls, simple_score):
 # --------------------------------------------------------------------------- #
 # 7. AttributeAnalyzer — from_config / compute_track_tokens / compute_bar_tokens
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("name", ["prism", "expressive"])
+def test_from_config_keeps_the_values_released_checkpoints_learned(name):
+    """Their configs predate the legacy flags; a config that sets one gets what it asks for."""
+    spec = json.loads((MODELS_DIR / f"{name}_encoder.json").read_text())
+    flags = {
+        "key_signature": "legacy_include_drums",
+        "silence_proportion": "legacy_absolute_onsets",
+        "pitch_class_set": "legacy_key",
+    }
+
+    def read(spec):
+        cfg = _core.EncoderConfig.from_json(json.dumps(spec))
+        attrs = AttributeAnalyzer.from_config(cfg)._attrs
+        return {
+            "key_signature": attrs["key_signature"].legacy_include_drums,
+            "silence_proportion": attrs["silence_proportion"].legacy_absolute_onsets,
+            "pitch_class_set": attrs["pitch_class_set"].token_type == "BarLevelPitchClassSet",
+        }
+
+    assert all(read(spec).values())
+    assert all(read({**spec, "attribute_controls": []}).values())  # inferred from the vocabulary
+    for entry in spec["attribute_controls"]:
+        if entry["name"] in flags:
+            entry["params"] = {flags[entry["name"]]: False}
+    assert not any(read(spec).values())
+
+
 def test_analyzer_from_config_returns_nonempty(ghost_analyzer):
     sizes = ghost_analyzer.attribute_sizes()
     assert isinstance(sizes, dict)

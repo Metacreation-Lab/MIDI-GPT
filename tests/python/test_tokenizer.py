@@ -11,6 +11,7 @@ Covers:
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Iterable
 
 import pytest
@@ -103,6 +104,26 @@ def test_encode_compute_attributes_true_populates_track_attributes(
     assert len(after) > len(before), (
         f"expected attributes to be populated; before={before} after={after}"
     )
+
+
+def test_encode_emits_bar_level_pitch_class_set(simple_score: Score) -> None:
+    """prism's encoder config has a PitchClassSet domain; the analyzer's value
+    must reach the token stream once per bar, and decode back to the same key."""
+    from conftest import MODELS_DIR
+
+    spec = json.loads((MODELS_DIR / "prism_encoder.json").read_text())
+    for entry in spec["attribute_controls"]:
+        if entry["name"] == "pitch_class_set":
+            entry["params"] = {"legacy_key": False}  # as in a config for a new training
+    cfg = _core.EncoderConfig.from_json(json.dumps(spec))
+    tok = Tokenizer(cfg)
+    vocab = tok._vocab
+    ids = tok.encode(simple_score)
+    pcs = [vocab.decode(i) for i in ids if vocab.get_type(i) == _core.TokenType.PitchClassSet]
+    n_bars = len(simple_score.tracks[0].bars)
+    assert len(pcs) == n_bars
+    decoded = tok.decode(ids, resample=False)
+    assert all(f"bar_PitchClassSet_{b}" in decoded.tracks[0].attributes for b in range(n_bars))
 
 
 # --------------------------------------------------------------------------- #
