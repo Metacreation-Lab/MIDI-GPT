@@ -13,8 +13,10 @@ section above `[Unreleased]` before tagging.
 
 ### Added
 - **`Score.to_bytes() -> bytes`:** in-memory MIDI serializer symmetric with `Score.from_bytes`, so a `from_bytes` → edit → serialize round-trip no longer needs a temp file via `to_midi`. Wraps the already-bound `MidiWriter.write_bytes`. ([#34](https://github.com/Metacreation-Lab/MIDI-GPT/issues/34))
+- **`warnings` in HTTP generation responses**: names the jointly generated tracks whose differing `pitch_mask` was skipped. ([#33](https://github.com/Metacreation-Lab/MIDI-GPT/issues/33))
 
 ### Fixed
+- **Notes off the tokenizer's grid** went to the step before them; they now go to the nearest one, never past their bar. Affects checkpoints without microtiming (yellow, prism).
 - **Key, silence and pitch class attributes**: the key counted drum notes, every bar after the first counted as silent, and pitch class set tokens were never written. Released checkpoints learned the old values and keep them; a config for a new training sets the `legacy_*` params to `false`.
 - **Per-bar overrides on autoregressive tracks**: `bar_attributes` and `bar_controls` had no effect on a track continued from a later bar, nor on a whole track unless it was the last one in the score.
 - **Track-level overrides reached other tracks**: with several whole autoregressive tracks in a request, each track's `attributes` and `controls` were forced on all of them; two different values left no legal token for that attribute.
