@@ -318,9 +318,9 @@ void GrammarConstraint::apply(std::vector<bool>& mask, const tokenizer::Vocabula
             break;
 
         case TokenType::FillInEnd:
-            allow(TokenType::BarEnd);
+            // The encoder writes the fill blocks back to back, and sampling stops at the last FillInEnd. BarEnd or
+            // PieceEnd here left the remaining bars unfilled, or a state with no legal token.
             allow(TokenType::FillInStart);
-            allow(TokenType::PieceEnd);
             break;
 
         default:
