@@ -200,7 +200,7 @@ handling in each:
 | Regime | Detection | Attribute path |
 |---|---|---|
 | **Full AR** | `tp.autoregressive=True` and `bars` covers the whole track | Skip the analyzer entirely. User `attributes` become **constraints** (`AttributeValueConstraint`) so the model is forced to emit the requested tokens. The encoder emits no attribute tokens for this track. |
-| **Partial AR** | `tp.autoregressive=True` and `bars` is a strict right-suffix | Analyzer runs over the prefix bars. User `attributes` override in the **prompt**. No constraint — the prompt already pins the prefix attribute tokens. |
+| **Partial AR** | `tp.autoregressive=True` and `bars` is a strict right-suffix | Analyzer runs over the prefix bars. User `attributes` override in the **prompt**, which already pins the track-level tokens. `bar_attributes` and `bar_controls` of the generated bars become **constraints** (`BarAttributeValueConstraint`), as for full AR: those bars are not in the prompt. |
 | **Infill** | `tp.autoregressive=False` | Analyzer runs over the whole track. User `attributes` override in the **prompt**. No constraint. |
 
 Controls (`tp.controls`) behave like AR-only constraints: they apply only

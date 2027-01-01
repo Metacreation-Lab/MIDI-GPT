@@ -11,6 +11,10 @@ section above `[Unreleased]` before tagging.
 
 ## [Unreleased]
 
+### Fixed
+- **Per-bar overrides on autoregressive tracks**: `bar_attributes` and `bar_controls` had no effect on a track continued from a later bar, nor on a whole track unless it was the last one in the score.
+- **Track-level overrides reached other tracks**: with several whole autoregressive tracks in a request, each track's `attributes` and `controls` were forced on all of them; two different values left no legal token for that attribute.
+
 ## [0.4.2] - 2026-10-26
 
 ### Fixed
