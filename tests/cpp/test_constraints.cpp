@@ -333,6 +333,25 @@ TEST_CASE("Grammar infill: NoteOnset reachable directly after FillInStart (onset
     CHECK(all_masked(m, vocab.range(TT::FillInEnd)));
 }
 
+TEST_CASE("Grammar infill: only the next fill block may follow FillInEnd") {
+    auto cfg = full_config();
+    Vocabulary vocab(cfg);
+    ConstraintGraph graph; graph.add_constraint(std::make_shared<GrammarConstraint>());
+    graph.step(vocab.encode(TT::Track, 0), vocab);
+    graph.step(vocab.encode(TT::Bar, 0), vocab);
+    graph.step(vocab.encode(TT::FillInPlaceholder, 0), vocab);
+    graph.step(vocab.encode(TT::BarEnd, 0), vocab);
+    graph.step(vocab.encode(TT::TrackEnd, 0), vocab);
+    graph.step(vocab.encode(TT::FillInStart, 0), vocab);
+    graph.step(vocab.encode(TT::NoteOnset, 60), vocab);
+    graph.step(vocab.encode(TT::NoteDuration, 4), vocab);
+    graph.step(vocab.encode(TT::FillInEnd, 0), vocab);
+    auto m = graph.get_mask(vocab);
+    auto next = vocab.range(TT::FillInStart);
+    CHECK(none_masked(m, next));
+    CHECK(count_masked(m, {0, static_cast<int>(m.size())}) == static_cast<int>(m.size()) - (next.second - next.first));
+}
+
 // ---------------------------------------------------------------------------
 // Drum-flag derivation (Track value=1) + set_fillin_drum override
 // ---------------------------------------------------------------------------
