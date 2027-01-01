@@ -19,10 +19,12 @@ from __future__ import annotations
 import json
 import pathlib
 
+import midigpt._core as _core
 import pytest
 import torch
+from torch.jit._script import script as jit_script  # not public any more in torch 2.16
+from torch.jit._serialization import load as jit_load
 
-import midigpt._core as _core
 from midigpt.attributes.base import AttributeAnalyzer
 from midigpt.inference.model.transformer_lm_base import SAFETENSORS_FORMAT_VERSION
 from midigpt.tokenizer.checkpoint import CheckpointBundle, load_checkpoint
@@ -80,7 +82,7 @@ def _write_legacy_dir(dir_path: pathlib.Path, config_json: str) -> pathlib.Path:
         def forward(self, ids: torch.Tensor) -> torch.Tensor:
             return ids.float().sum(dim=-1, keepdim=True)
 
-    scripted = torch.jit.script(_Stub())
+    scripted = jit_script(_Stub())
     model_pt = dir_path / "model.pt"
     scripted.save(str(model_pt))
     return model_pt
@@ -118,7 +120,7 @@ def test_load_checkpoint_legacy_directory_model_pt_is_loadable_torchscript(
     _write_legacy_dir(bundle_dir, ghost_config_json)
 
     bundle = load_checkpoint(str(bundle_dir))
-    loaded = torch.jit.load(bundle.model_path)
+    loaded = jit_load(bundle.model_path)
     out = loaded(torch.tensor([[1, 2, 3]], dtype=torch.long))
     assert out.shape == (1, 1)
     assert float(out.item()) == 6.0

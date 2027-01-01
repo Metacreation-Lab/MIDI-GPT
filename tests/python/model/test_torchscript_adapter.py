@@ -18,6 +18,9 @@ import pathlib
 import pytest
 import torch
 from torch import nn
+from torch.jit._script import script as jit_script  # not public any more in torch 2.16
+from torch.jit._serialization import load as jit_load
+from torch.jit._serialization import save as jit_save
 
 from midigpt.inference.model.torchscript_adapter import TorchScriptAdapter
 
@@ -94,10 +97,10 @@ def _build_scripted(
     if module is None:
         module = _ProbeShapedModule()
     module.eval()
-    scripted = torch.jit.script(module)
+    scripted = jit_script(module)
     path = tmp_path / "ts_model.pt"
-    torch.jit.save(scripted, str(path))
-    loaded = torch.jit.load(str(path))
+    jit_save(scripted, str(path))
+    loaded = jit_load(str(path))
     return loaded, path
 
 
@@ -127,14 +130,14 @@ def bad_scripted_path(tmp_path_factory):
     in the same process triggers 'Can't redefine method' errors."""
     bad = _BadNEmbdModule()
     bad.eval()
-    scripted = torch.jit.script(bad)
+    scripted = jit_script(bad)
     p = tmp_path_factory.mktemp("ts") / "bad.pt"
-    torch.jit.save(scripted, str(p))
+    jit_save(scripted, str(p))
     return p
 
 
 def test_adapter_skips_probe_when_ts_config_given(bad_scripted_path):
-    loaded = torch.jit.load(str(bad_scripted_path))
+    loaded = jit_load(str(bad_scripted_path))
     cfg = {"n_head": 1, "n_layer": 1, "n_embd": 7, "head_dim": 7, "n_positions": 123}
     adapter = TorchScriptAdapter(loaded, ts_config=cfg)
     assert adapter._cfg is cfg
@@ -142,7 +145,7 @@ def test_adapter_skips_probe_when_ts_config_given(bad_scripted_path):
 
 
 def test_adapter_probe_failure_raises_runtimeerror(bad_scripted_path):
-    loaded = torch.jit.load(str(bad_scripted_path))
+    loaded = jit_load(str(bad_scripted_path))
     with pytest.raises(RuntimeError) as exc:
         TorchScriptAdapter(loaded)
     msg = str(exc.value)
@@ -281,10 +284,10 @@ def test_adapter_call_dunder_dispatches_to_scripted(tmp_path):
 def test_adapter_output_matches_eager_within_tolerance(tmp_path):
     eager = _ProbeShapedModule()
     eager.eval()
-    scripted = torch.jit.script(eager)
+    scripted = jit_script(eager)
     path = tmp_path / "ts_model.pt"
-    torch.jit.save(scripted, str(path))
-    loaded = torch.jit.load(str(path))
+    jit_save(scripted, str(path))
+    loaded = jit_load(str(path))
 
     adapter = TorchScriptAdapter(loaded)
     ids = torch.tensor([[3, 1, 4, 1, 5, 9, 2, 6]], dtype=torch.long)
@@ -303,7 +306,7 @@ def test_adapter_output_matches_eager_within_tolerance(tmp_path):
 def test_loading_missing_torchscript_artifact_raises(tmp_path):
     missing = tmp_path / "does_not_exist.pt"
     with pytest.raises((RuntimeError, FileNotFoundError, ValueError)) as exc:
-        torch.jit.load(str(missing))
+        jit_load(str(missing))
     # The error message should at least reference the path or the failure mode.
     text = str(exc.value).lower()
     assert "does_not_exist" in text or "no such file" in text or "cannot" in text or "fail" in text
@@ -313,7 +316,7 @@ def test_loading_corrupt_torchscript_artifact_raises(tmp_path):
     corrupt = tmp_path / "corrupt.pt"
     corrupt.write_bytes(b"not a valid torchscript archive\x00\x01\x02")
     with pytest.raises((RuntimeError, ValueError)):
-        torch.jit.load(str(corrupt))
+        jit_load(str(corrupt))
 
 
 def test_roundtrip_save_load_then_adapter_still_works(tmp_path):
