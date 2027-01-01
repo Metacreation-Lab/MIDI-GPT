@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import copy
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -155,6 +158,52 @@ def test_generate_reports_generated_bars(tiny_gpt2, ghost_tokenizer, ghost_analy
     body["request"]["config"]["infill_probability"] = 0.5
     picked = client.post("/generate", json=body).json()["generated_bars"]["0"]
     assert len(picked) == 2 and set(picked) <= {0, 1, 2, 3}
+
+
+@pytest.mark.parametrize(
+    ("stream", "num_candidates", "matching_masks"),
+    [(False, 1, False), (True, 1, False), (False, 2, False), (False, 1, True)],
+)
+def test_generate_reports_skipped_joint_pitch_mask(
+    tiny_gpt2,
+    ghost_tokenizer,
+    ghost_analyzer,
+    simple_score,
+    stream,
+    num_candidates,
+    matching_masks,
+):
+    client = _client(_engine(tiny_gpt2, ghost_tokenizer, ghost_analyzer))
+    body = _generate_body(simple_score, bars=[0])
+    track = body["score"]["tracks"][0]
+    body["score"]["tracks"] = [copy.deepcopy(track) for _ in range(3)]
+    mask = {"shape": {"type": "uniform", "min": 48, "max": 72}}
+    body["request"]["tracks"] = [
+        {"id": 0, "bars": [], "ignore": True},
+        {"id": 1, "bars": [0], "controls": {"pitch_mask": mask}},
+        {"id": 2, "bars": [0], "controls": {"pitch_mask": mask} if matching_masks else {}},
+    ]
+    body["request"]["config"].update(
+        tracks_per_step=2, num_candidates=num_candidates, density_hard_limit=4
+    )
+    body["stream"] = stream
+    result = client.post("/generate", json=body)
+    assert result.status_code == 200, result.text
+    if stream:
+        frames = [
+            json.loads(line[6:]) for line in result.text.splitlines() if line.startswith("data: ")
+        ]
+        assert frames[-1]["type"] == "done", frames[-1]
+        response = frames[-1]["response"]
+    else:
+        response = result.json()
+    assert response["status"] == "completed"
+    if matching_masks:
+        assert "warnings" not in response
+    else:
+        assert response["warnings"] == [
+            "pitch_mask was skipped for jointly generated tracks [1, 2]: controls differ."
+        ]
 
 
 def test_generate_400_on_bad_infill_probability(tiny_gpt2, ghost_tokenizer, ghost_analyzer, simple_score):
