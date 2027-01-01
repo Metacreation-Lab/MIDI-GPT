@@ -3255,6 +3255,7 @@ class SamplingSession:
             "max_note_duration": _core.TokenType.MaxNoteDuration,
             "min_polyphony": _core.TokenType.MinPolyphony,
             "max_polyphony": _core.TokenType.MaxPolyphony,
+            "nomml": _core.TokenType.TrackLevelNomml,
         }
         # First-class non-attribute controls. These don't flow through the
         # AttributeAnalyzer (no per-bar/per-track computation); they just pin a

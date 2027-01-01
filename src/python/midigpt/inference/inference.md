@@ -231,7 +231,8 @@ analyzer.attribute_track_types()     # {"min_polyphony": "melodic", ...}
 The attribute → C++ TokenType mapping in `session.py::_build_constraints`
 covers (subject to checkpoint vocab): `pitch_range`, `key_signature`,
 `note_duration_dist`, `tension`, `silence_proportion`, `pitch_class_set`,
-`min_note_duration`, `max_note_duration`, `min_polyphony`, `max_polyphony`.
+`min_note_duration`, `max_note_duration`, `min_polyphony`, `max_polyphony`,
+`nomml`.
 
 Two attributes get **dedicated C++ constraints** instead of a generic
 `AttributeValueConstraint` (faster, more precise FSM hookup):
