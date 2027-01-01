@@ -15,7 +15,7 @@ The `yellow` model conditions on: **note density**, **min/max polyphony**, and *
 
 Each attribute applies to melodic tracks, drum tracks or both: on `yellow`, note density is drum-only and polyphony and note duration are melodic-only; on `prism` and `expressive`, bar-level note density is drum-only and silence proportion applies to both. `engine._analyzer.attribute_track_types()` and `GET /info` (`attribute_track_types`) give the mapping for a checkpoint.
 
-The weights are under the [Metacreation Non-Commercial Research License](https://huggingface.co/Metacreation/MIDI-GPT/blob/main/LICENSE-WEIGHTS.md) (non-commercial research, including research-creation, and education), separately from the MIT-licensed code. They were trained on [GigaMIDI](https://huggingface.co/datasets/Metacreation/GigaMIDI) v2.0.0.
+The weights are licensed separately from the MIT-licensed code. They are available for non-commercial research and education, under the terms shown on their [Hugging Face page](https://huggingface.co/Metacreation/MIDI-GPT). They were trained on [GigaMIDI](https://huggingface.co/datasets/Metacreation/GigaMIDI) v2.0.0.
 
 `InferenceEngine.from_pretrained(name)` downloads the current checkpoint for that model name.
 

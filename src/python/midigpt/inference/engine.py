@@ -151,7 +151,10 @@ class InferenceEngine:
         if bundle.model is not None:
             model = bundle.model
         else:
-            scripted = torch.jit.load(bundle.model_path, map_location=device or "cpu")
+            # torch 2.16 dropped the public torch.jit.load; the loader itself is still there.
+            from torch.jit._serialization import load as jit_load
+
+            scripted = jit_load(bundle.model_path, map_location=device or "cpu")
             scripted.eval()
             model = TorchScriptAdapter(scripted)
         tokenizer = Tokenizer(bundle.encoder_config, analyzer)

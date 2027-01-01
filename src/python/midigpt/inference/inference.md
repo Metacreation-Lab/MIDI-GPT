@@ -200,7 +200,7 @@ handling in each:
 | Regime | Detection | Attribute path |
 |---|---|---|
 | **Full AR** | `tp.autoregressive=True` and `bars` covers the whole track | Skip the analyzer entirely. User `attributes` become **constraints** (`AttributeValueConstraint`) so the model is forced to emit the requested tokens. The encoder emits no attribute tokens for this track. |
-| **Partial AR** | `tp.autoregressive=True` and `bars` is a strict right-suffix | Analyzer runs over the prefix bars. User `attributes` override in the **prompt**. No constraint — the prompt already pins the prefix attribute tokens. |
+| **Partial AR** | `tp.autoregressive=True` and `bars` is a strict right-suffix | Analyzer runs over the prefix bars. User `attributes` override in the **prompt**, which already pins the track-level tokens. `bar_attributes` and `bar_controls` of the generated bars become **constraints** (`BarAttributeValueConstraint`), as for full AR: those bars are not in the prompt. |
 | **Infill** | `tp.autoregressive=False` | Analyzer runs over the whole track. User `attributes` override in the **prompt**. No constraint. |
 
 Controls (`tp.controls`) behave like AR-only constraints: they apply only
@@ -231,7 +231,8 @@ analyzer.attribute_track_types()     # {"min_polyphony": "melodic", ...}
 The attribute → C++ TokenType mapping in `session.py::_build_constraints`
 covers (subject to checkpoint vocab): `pitch_range`, `key_signature`,
 `note_duration_dist`, `tension`, `silence_proportion`, `pitch_class_set`,
-`min_note_duration`, `max_note_duration`, `min_polyphony`, `max_polyphony`.
+`min_note_duration`, `max_note_duration`, `min_polyphony`, `max_polyphony`,
+`nomml`.
 
 Two attributes get **dedicated C++ constraints** instead of a generic
 `AttributeValueConstraint` (faster, more precise FSM hookup):
